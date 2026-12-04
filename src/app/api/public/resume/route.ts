@@ -24,16 +24,24 @@ export async function GET() {
       );
     }
 
-    const uploadDir = path.resolve(
-      process.cwd(),
-      process.env.UPLOAD_DIR || "./uploads"
-    );
-    const filePath = path.join(uploadDir, path.basename(resumeFile.storageKey));
+    let fileBuffer: Buffer;
+    if (resumeFile.fileData) {
+      fileBuffer = Buffer.from(resumeFile.fileData);
+    } else {
+      const uploadDir = path.resolve(
+        /*turbopackIgnore: true*/ process.cwd(),
+        process.env.UPLOAD_DIR || "./uploads"
+      );
+      const filePath = path.join(
+        /*turbopackIgnore: true*/ uploadDir,
+        path.basename(resumeFile.storageKey)
+      );
+      fileBuffer = await fs.readFile(filePath);
+    }
 
-    const fileBuffer = await fs.readFile(filePath);
     const safeFileName = resumeFile.originalName.replace(/[^\w.\-() ]+/g, "_");
 
-    return new NextResponse(fileBuffer, {
+    return new NextResponse(new Uint8Array(fileBuffer), {
       status: 200,
       headers: {
         "Content-Type": resumeFile.mimeType || "application/octet-stream",

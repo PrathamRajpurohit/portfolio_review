@@ -1,7 +1,5 @@
 import { NextRequest, NextResponse, after } from "next/server";
 import crypto from "node:crypto";
-import fs from "node:fs/promises";
-import path from "node:path";
 import { ParseStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireAdminSession } from "@/lib/admin-auth";
@@ -33,12 +31,6 @@ export async function POST(req: NextRequest) {
 
     const ext = validation.kind === "pdf" ? ".pdf" : ".docx";
     const storageKey = `${crypto.randomUUID()}${ext}`;
-    const uploadDir = path.resolve(
-      process.cwd(),
-      process.env.UPLOAD_DIR || "./uploads"
-    );
-    await fs.mkdir(uploadDir, { recursive: true });
-    await fs.writeFile(path.join(uploadDir, storageKey), buffer);
 
     const resumeFile = await prisma.resumeFile.create({
       data: {
@@ -46,6 +38,7 @@ export async function POST(req: NextRequest) {
         originalName: file.name.slice(0, 200),
         mimeType: validation.normalizedMime,
         sizeBytes: buffer.byteLength,
+        fileData: new Uint8Array(arrayBuffer),
         parseStatus: ParseStatus.UPLOADED,
       },
     });

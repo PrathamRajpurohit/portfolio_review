@@ -16,6 +16,19 @@ export class ScannedPdfError extends Error {
   }
 }
 
+function resolvePdfWorkerUrl(): string {
+  return pathToFileURL(
+    path.join(
+      /*turbopackIgnore: true*/ process.cwd(),
+      "node_modules",
+      "pdfjs-dist",
+      "legacy",
+      "build",
+      "pdf.worker.mjs"
+    )
+  ).href;
+}
+
 export async function extractResumeText(
   buffer: Buffer,
   kind: ResumeFileKind
@@ -24,17 +37,7 @@ export async function extractResumeText(
 
   if (kind === "pdf") {
     if (typeof PDFParse.setWorker === "function") {
-      const workerUrl = pathToFileURL(
-        path.join(
-          process.cwd(),
-          "node_modules",
-          "pdfjs-dist",
-          "legacy",
-          "build",
-          "pdf.worker.mjs"
-        )
-      ).href;
-      PDFParse.setWorker(workerUrl);
+      PDFParse.setWorker(resolvePdfWorkerUrl());
     }
 
     const parser = new PDFParse({ data: buffer });

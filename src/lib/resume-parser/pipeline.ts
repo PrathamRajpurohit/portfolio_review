@@ -28,14 +28,22 @@ export async function runResumeParseJob(resumeFileId: string): Promise<void> {
   });
 
   try {
-    const uploadDir = path.resolve(
-      process.cwd(),
-      process.env.UPLOAD_DIR || "./uploads"
-    );
-    const filePath = path.join(uploadDir, path.basename(resumeFile.storageKey));
-    const buffer = await fs.readFile(filePath);
-    const kind = getKindFromMime(resumeFile.mimeType, resumeFile.originalName);
+    let buffer: Buffer;
+    if (resumeFile.fileData) {
+      buffer = Buffer.from(resumeFile.fileData);
+    } else {
+      const uploadDir = path.resolve(
+        /*turbopackIgnore: true*/ process.cwd(),
+        process.env.UPLOAD_DIR || "./uploads"
+      );
+      const filePath = path.join(
+        /*turbopackIgnore: true*/ uploadDir,
+        path.basename(resumeFile.storageKey)
+      );
+      buffer = await fs.readFile(filePath);
+    }
 
+    const kind = getKindFromMime(resumeFile.mimeType, resumeFile.originalName);
     const rawText = await extractResumeText(buffer, kind);
 
     await prisma.resumeFile.update({

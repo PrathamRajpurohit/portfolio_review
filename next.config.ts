@@ -1,10 +1,12 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
   serverExternalPackages: ["pdf-parse", "pdfjs-dist", "mammoth"],
+  outputFileTracingIncludes: {
+    "/api/**": ["./node_modules/pdfjs-dist/legacy/build/**"],
+  },
   turbopack: {
     rules: {
       "*.css": {

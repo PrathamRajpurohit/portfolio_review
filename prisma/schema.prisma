@@ -34,6 +34,7 @@ model ResumeFile {
   originalName String
   mimeType     String
   sizeBytes    Int
+  fileData     Bytes?
   rawText      String?            @db.Text
   parseStatus  ParseStatus        @default(UPLOADED)
   parseError   String?            @db.Text

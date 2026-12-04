@@ -200,14 +200,16 @@ async function main() {
   });
 
   if (!existingSettings) {
+    const seedPdf = new Uint8Array(createMinimalSeedPdf());
     const resumeFile = await prisma.resumeFile.upsert({
       where: { storageKey: seedStorageKey },
-      update: {},
+      update: { fileData: seedPdf },
       create: {
         storageKey: seedStorageKey,
         originalName: "Alex_Rivera_Resume.pdf",
         mimeType: "application/pdf",
-        sizeBytes: createMinimalSeedPdf().byteLength,
+        sizeBytes: seedPdf.byteLength,
+        fileData: seedPdf,
         rawText: "Seeded sample resume for Alex Rivera.",
         parseStatus: ParseStatus.READY,
       },
