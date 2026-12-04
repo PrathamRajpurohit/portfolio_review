@@ -1,5 +1,5 @@
 import { cacheLife, cacheTag } from "next/cache";
-import { prisma } from "./prisma";
+import { ensureDatabaseSchema, prisma } from "./prisma";
 import {
   DEFAULT_SECTION_ORDER,
   DEFAULT_SECTION_VISIBILITY,
@@ -79,27 +79,41 @@ export async function getPublicPortfolio(): Promise<PublicPortfolioPayload> {
   cacheLife("minutes");
 
   try {
-    const [settings, adminUser] = await Promise.all([
-      prisma.siteSettings.findUnique({
-        where: { id: "default" },
-        include: {
-          activePublishedVersion: {
-            include: {
-              resumeFile: {
-                select: {
-                  id: true,
-                  originalName: true,
+    const queryPortfolio = () =>
+      Promise.all([
+        prisma.siteSettings.findUnique({
+          where: { id: "default" },
+          include: {
+            activePublishedVersion: {
+              include: {
+                resumeFile: {
+                  select: {
+                    id: true,
+                    originalName: true,
+                  },
                 },
               },
             },
           },
-        },
-      }),
-      prisma.user.findFirst({
-        orderBy: { createdAt: "asc" },
-        select: { name: true },
-      }),
-    ]);
+        }),
+        prisma.user.findFirst({
+          orderBy: { createdAt: "asc" },
+          select: { name: true },
+        }),
+      ]);
+
+    let settings;
+    let adminUser;
+    try {
+      [settings, adminUser] = await queryPortfolio();
+    } catch (innerErr) {
+      if ((innerErr as { code?: string })?.code === "P2021") {
+        await ensureDatabaseSchema();
+        [settings, adminUser] = await queryPortfolio();
+      } else {
+        throw innerErr;
+      }
+    }
 
     const activeVersion = settings?.activePublishedVersion ?? null;
     const parsedData = activeVersion
