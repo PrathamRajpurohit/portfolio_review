@@ -1,0 +1,78 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ParseStatus {
+  UPLOADED
+  PARSING
+  READY
+  FAILED
+}
+
+enum VersionStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String?
+  passwordHash String
+  createdAt    DateTime @default(now())
+}
+
+model ResumeFile {
+  id           String             @id @default(cuid())
+  storageKey   String             @unique
+  originalName String
+  mimeType     String
+  sizeBytes    Int
+  rawText      String?            @db.Text
+  parseStatus  ParseStatus        @default(UPLOADED)
+  parseError   String?            @db.Text
+  uploadedAt   DateTime           @default(now())
+  versions     PortfolioVersion[]
+}
+
+model PortfolioVersion {
+  id            String        @id @default(cuid())
+  versionNumber Int           @default(autoincrement())
+  resumeFileId  String?
+  resumeFile    ResumeFile?   @relation(fields: [resumeFileId], references: [id], onDelete: SetNull)
+  data          Json
+  status        VersionStatus @default(DRAFT)
+  createdAt     DateTime      @default(now())
+  publishedAt   DateTime?
+  note          String?
+  activeFor     SiteSettings? @relation("ActiveVersion")
+}
+
+model SiteSettings {
+  id                       String            @id @default("default")
+  theme                    String            @default("system")
+  accentColor              String            @default("indigo")
+  sectionOrder             Json
+  sectionVisibility        Json
+  socialLinks              Json
+  profilePhotoUrl          String?
+  projectOverrides         Json              @default("{}")
+  activePublishedVersionId String?           @unique
+  activePublishedVersion   PortfolioVersion? @relation("ActiveVersion", fields: [activePublishedVersionId], references: [id], onDelete: SetNull)
+  updatedAt                DateTime          @updatedAt
+}
+
+model ContactMessage {
+  id        String   @id @default(cuid())
+  name      String
+  email     String
+  message   String   @db.Text
+  createdAt DateTime @default(now())
+  read      Boolean  @default(false)
+}

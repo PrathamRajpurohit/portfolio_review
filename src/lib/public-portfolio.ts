@@ -1,0 +1,134 @@
+import { cacheTag } from "next/cache";
+import { prisma } from "./prisma";
+import {
+  DEFAULT_SECTION_ORDER,
+  DEFAULT_SECTION_VISIBILITY,
+  PortfolioDataSchema,
+  type PortfolioData,
+  type ProjectOverride,
+  type SectionKey,
+  type SectionVisibility,
+  type SocialLink,
+} from "./portfolio-schema";
+
+export interface PublicPortfolioPayload {
+  hasAdmin: boolean;
+  adminName: string | null;
+  versionId: string | null;
+  versionNumber: number | null;
+  publishedAt: string | null;
+  hasResumeFile: boolean;
+  resumeFileName: string | null;
+  data: PortfolioData;
+  settings: {
+    theme: string;
+    accentColor: string;
+    sectionOrder: SectionKey[];
+    sectionVisibility: SectionVisibility;
+    socialLinks: SocialLink[];
+    profilePhotoUrl: string | null;
+    projectOverrides: Record<string, ProjectOverride>;
+  };
+}
+
+const EMPTY_PORTFOLIO: PortfolioData = {
+  profile: {
+    name: "Portfolio",
+    headline: null,
+    summary: null,
+    email: null,
+    phone: null,
+    location: null,
+    showEmail: false,
+    showPhone: false,
+    links: [],
+  },
+  experience: [],
+  education: [],
+  skills: [],
+  projects: [],
+  certifications: [],
+  achievements: [],
+};
+
+export async function getPublicPortfolio(): Promise<PublicPortfolioPayload> {
+  "use cache";
+  cacheTag("portfolio");
+
+  const [settings, adminUser] = await Promise.all([
+    prisma.siteSettings.findUnique({
+      where: { id: "default" },
+      include: {
+        activePublishedVersion: {
+          include: {
+            resumeFile: {
+              select: {
+                id: true,
+                originalName: true,
+              },
+            },
+          },
+        },
+      },
+    }),
+    prisma.user.findFirst({
+      orderBy: { createdAt: "asc" },
+      select: { name: true },
+    }),
+  ]);
+
+  const activeVersion = settings?.activePublishedVersion ?? null;
+  const parsedData = activeVersion
+    ? PortfolioDataSchema.safeParse(activeVersion.data)
+    : null;
+
+  const data: PortfolioData =
+    parsedData && parsedData.success ? parsedData.data : EMPTY_PORTFOLIO;
+
+  const sectionOrder = Array.isArray(settings?.sectionOrder)
+    ? (settings.sectionOrder as SectionKey[])
+    : DEFAULT_SECTION_ORDER;
+
+  const sectionVisibility: SectionVisibility =
+    settings?.sectionVisibility &&
+    typeof settings.sectionVisibility === "object" &&
+    !Array.isArray(settings.sectionVisibility)
+      ? {
+          ...DEFAULT_SECTION_VISIBILITY,
+          ...(settings.sectionVisibility as Partial<SectionVisibility>),
+        }
+      : DEFAULT_SECTION_VISIBILITY;
+
+  const socialLinks: SocialLink[] = Array.isArray(settings?.socialLinks)
+    ? (settings.socialLinks as unknown as SocialLink[])
+    : [];
+
+  const projectOverrides: Record<string, ProjectOverride> =
+    settings?.projectOverrides &&
+    typeof settings.projectOverrides === "object" &&
+    !Array.isArray(settings.projectOverrides)
+      ? (settings.projectOverrides as unknown as Record<string, ProjectOverride>)
+      : {};
+
+  return {
+    hasAdmin: Boolean(adminUser),
+    adminName: adminUser?.name ?? null,
+    versionId: activeVersion?.id ?? null,
+    versionNumber: activeVersion?.versionNumber ?? null,
+    publishedAt: activeVersion?.publishedAt
+      ? activeVersion.publishedAt.toISOString()
+      : null,
+    hasResumeFile: Boolean(activeVersion?.resumeFile),
+    resumeFileName: activeVersion?.resumeFile?.originalName ?? null,
+    data,
+    settings: {
+      theme: settings?.theme ?? "system",
+      accentColor: settings?.accentColor ?? "indigo",
+      sectionOrder,
+      sectionVisibility,
+      socialLinks,
+      profilePhotoUrl: settings?.profilePhotoUrl ?? null,
+      projectOverrides,
+    },
+  };
+}
